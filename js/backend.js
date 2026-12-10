@@ -25,13 +25,11 @@ export function crearSupabase(cfg) {
     setInicio: (a, iso) => rpc('admin_iniciar_evento', { p_admin: a, p_inicio: iso }),
     aplicarReparto: (a, personas, asig) => rpc('admin_aplicar_reparto', { p_admin: a, p_personas: personas, p_asig: asig }),
     mover: (a, filas, dupla) => rpc('admin_mover', { p_admin: a, p_filas: filas, p_dupla: dupla }),
-    suscribir(cb) {
-      let t;
-      const ping = () => { clearTimeout(t); t = setTimeout(cb, 250); };
+    // cb(ev) recibe cada cambio ya aplicable: {table, type, row, old}. estado(st) avisa si el canal está vivo.
+    suscribir(cb, estado) {
       const ch = sb.channel('rg');
-      ['avance', 'asignacion', 'personas', 'evento'].forEach(tb => ch.on('postgres_changes', { event: '*', schema: 'public', table: tb }, ping));
-      ch.subscribe();
-      setInterval(cb, 20000); // red de seguridad si el websocket se cae
+      ['avance', 'asignacion', 'personas', 'evento'].forEach(tb => ch.on('postgres_changes', { event: '*', schema: 'public', table: tb }, p => cb({ table: tb, type: p.eventType, row: p.new, old: p.old })));
+      ch.subscribe(st => estado && estado(st));
     }
   };
 }
@@ -84,7 +82,7 @@ export function crearDemo(model) {
       asig.forEach(x => { if (hechas.has(x.fila_id)) return; const e = db.asignacion.find(y => y.fila_id === x.fila_id); if (e) e.dupla = x.dupla; else db.asignacion.push({ fila_id: x.fila_id, dupla: x.dupla }); });
     }),
     mover: (a, filas, dupla) => tx(db => { admin(db, a); filas.forEach(f => { const e = db.asignacion.find(y => y.fila_id === f); if (e) e.dupla = dupla; else db.asignacion.push({ fila_id: f, dupla }); }); }),
-    suscribir(cb) { if (bc) bc.onmessage = cb; window.addEventListener('storage', e => { if (e.key === KEY) cb(); }); },
+    suscribir(cb, estado) { estado && estado('SUBSCRIBED'); if (bc) bc.onmessage = () => cb(); window.addEventListener('storage', e => { if (e.key === KEY) cb(); }); },
     reiniciar() { localStorage.removeItem(KEY); }
   };
 }

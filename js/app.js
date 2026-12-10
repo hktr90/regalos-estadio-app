@@ -54,10 +54,10 @@ const etiquetaDupla = (d, du) => `Dupla ${du} · ${nombresDupla(d, du)}`;
 const filasDe = (d, dupla) => M.filas.filter(f => d.asig.get(f.id) === dupla);
 
 /* ---------- red / cola ---------- */
-let flushing = false, retryT;
+let flushing = false, retryT, ultimoFull = 0, rtOk = false;
 const guardarQueue = () => ls.set('rg_queue', S.queue);
 async function refrescar() {
-  try { S.db = await B.cargar(); ls.set('rg_cache', S.db); S.online = true; S.errorCarga = ''; }
+  try { S.db = await B.cargar(); ultimoFull = Date.now(); ls.set('rg_cache', S.db); S.online = true; S.errorCarga = ''; }
   catch (e) { S.online = false; if (!S.db) S.errorCarga = 'No se pudo conectar y no hay datos guardados en este teléfono.'; }
   S.cargando = false; render();
 }
@@ -73,9 +73,24 @@ async function flush() {
         else { S.online = false; clearTimeout(retryT); retryT = setTimeout(flush, 8000); render(); return; }
       }
       S.queue.shift(); guardarQueue();
+      // Aplicar la marca localmente: no hace falta volver a descargar nada.
+      const av = S.db.avance, i = av.findIndex(x => x.fila_id === o.fila), nuevo = { fila_id: o.fila, hecho: o.hecho, hecho_por: o.persona, hecho_en: new Date(o.ts).toISOString() };
+      if (i >= 0) { if (new Date(av[i].hecho_en) <= o.ts) av[i] = nuevo; } else av.push(nuevo);
+      ls.set('rg_cache', S.db);
     }
   } finally { flushing = false; }
-  await refrescar();
+  render();
+}
+// Cambio recibido en tiempo real: se aplica directo al estado local (sin descargar todo otra vez).
+function aplicar(ev) {
+  const db = S.db; if (!db) return;
+  if (ev.table === 'evento') { if (ev.row) db.evento = ev.row; }
+  else {
+    const k = ev.table === 'personas' ? 'id' : 'fila_id', arr = db[ev.table];
+    if (ev.type === 'DELETE') { const i = arr.findIndex(x => x[k] === ev.old[k]); if (i >= 0) arr.splice(i, 1); }
+    else if (ev.row) { const i = arr.findIndex(x => x[k] === ev.row[k]); if (i >= 0) arr[i] = ev.row; else arr.push(ev.row); }
+  }
+  ls.set('rg_cache', db); render();
 }
 window.addEventListener('online', () => { S.online = true; flush(); refrescar(); });
 window.addEventListener('offline', () => { S.online = false; render(); });
@@ -350,7 +365,9 @@ async function main() {
   if (B.modo === 'demo') { ls.del('rg_cache'); S.db = null; }
   render();
   await refrescar();
-  B.suscribir(() => refrescar());
+  // Descarga completa solo al abrir, al reconectar el canal y como respaldo cada 10 min (o 20 s si el canal está caído).
+  B.suscribir(ev => (ev ? aplicar(ev) : refrescar()), st => { const ok = st === 'SUBSCRIBED'; if (ok && !rtOk && ultimoFull) refrescar(); rtOk = ok; });
+  setInterval(() => { if (!rtOk || Date.now() - ultimoFull > 600000) refrescar(); }, 20000);
   flush();
   setInterval(() => { if (S.db && S.me && ['panel', 'mis'].includes(S.tab) && !S.sec) render(); }, 20000);
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
