@@ -121,7 +121,7 @@ const listaNombres = (ps, f) => {
 };
 function vLogin() {
   const ps = (S.db ? S.db.personas : []).filter(p => p.activo).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
-  return `<div class="login"><h1>Regalos Estadio</h1><p class="mut">Toca tu nombre para entrar</p>
+  return `<div class="login"><h1>Final Chivas</h1><p class="mut">Toca tu nombre para entrar</p>
   <input id="buscar" type="search" placeholder="Buscar mi nombre…" autocomplete="off" value="${esc(S.filtro)}">
   <div id="lista" class="nombres">${listaNombres(ps, S.filtro.trim().toLowerCase())}</div>
   ${S.errorCarga ? `<p class="bad-t">${esc(S.errorCarga)}</p>` : ''}
