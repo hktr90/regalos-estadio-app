@@ -1,6 +1,7 @@
 // Dibujo del plano del estadio (SVG) y del mapa de butacas de una sección.
-export const COLORES = ['#f87171', '#fbbf24', '#a3e635', '#34d399', '#38bdf8', '#c084fc', '#fb923c', '#facc15', '#4ade80', '#22d3ee', '#f472b6', '#818cf8', '#2dd4bf', '#e879f9', '#fca5a5'];
-export const colorDupla = d => d == null ? '#3a4459' : COLORES[(d - 1) % COLORES.length];
+export const COLORES = ['#c8102e'];
+// Minimalista: rojo Chivas = asignado; gris = sin asignar. La dupla se distingue por la etiqueta, no por color.
+export const colorDupla = d => d == null ? '#d9d9d9' : '#c8102e';
 
 const A = 78, B = 128, NEXP = 3.2;
 const pt = (th, k) => { const c = Math.cos(th), s = Math.sin(th); return [k * A * Math.sign(c) * Math.pow(Math.abs(c), 2 / NEXP), k * B * Math.sign(s) * Math.pow(Math.abs(s), 2 / NEXP)]; };
@@ -20,9 +21,9 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 
 // info(sec) -> { fill, tip, hl, dim }
 export function dibujarEstadio(svg, model, info, onClick) {
-  let h = `<rect x="-58" y="-104" width="116" height="208" rx="4" fill="#1d5c3a"/>
-  <g fill="none" stroke="#7fc79a" stroke-opacity=".5"><rect x="-58" y="-104" width="116" height="208" rx="4"/><line x1="-58" y1="0" x2="58" y2="0"/><circle r="16"/><rect x="-30" y="-104" width="60" height="28"/><rect x="-30" y="76" width="60" height="28"/></g>
-  <g style="font-size:10px;letter-spacing:3px;fill:#8a98b5;text-anchor:middle"><text x="0" y="-296">NORTE</text><text x="0" y="300">SUR</text><text x="-207" y="0" transform="rotate(-90 -207 0)">PONIENTE</text><text x="207" y="0" transform="rotate(90 207 0)">ORIENTE</text></g>`;
+  let h = `<rect x="-58" y="-104" width="116" height="208" rx="4" fill="#f4f4f4"/>
+  <g fill="none" stroke="#cfcfcf"><rect x="-58" y="-104" width="116" height="208" rx="4"/><line x1="-58" y1="0" x2="58" y2="0"/><circle r="16"/><rect x="-30" y="-104" width="60" height="28"/><rect x="-30" y="76" width="60" height="28"/></g>
+  <g style="font-size:10px;letter-spacing:3px;fill:#999;text-anchor:middle"><text x="0" y="-296">NORTE</text><text x="0" y="300">SUR</text><text x="-207" y="0" transform="rotate(-90 -207 0)">PONIENTE</text><text x="207" y="0" transform="rotate(90 207 0)">ORIENTE</text></g>`;
   for (const tier of ['T1', 'T2']) {
     const L = LAYOUT[tier], [k0, k1] = L.r;
     for (const z of ['W', 'N', 'E', 'S']) {
@@ -33,7 +34,7 @@ export function dibujarEstadio(svg, model, info, onClick) {
         const t0 = thAt(s0 + (s1 - s0) * i / n + gap); let t1 = thAt(s0 + (s1 - s0) * (i + 1) / n - gap); if (t1 < t0) t1 += 2 * Math.PI;
         const mid = pt((t0 + t1) / 2, (k0 + k1) / 2), inf = info(S);
         h += `<path class="sec${inf.hl ? ' hl' : ''}${inf.dim ? ' dim' : ''}" data-id="${id}" fill="${inf.fill}" d="${wedge(t0, t1, k0, k1)}"><title>${esc(inf.tip || id)}</title></path>`;
-        h += `<text class="${inf.dim ? 'dim' : ''}" x="${mid[0].toFixed(1)}" y="${mid[1].toFixed(1)}">${num}</text>`;
+        h += `<text style="fill:${inf.txt || '#fff'}" x="${mid[0].toFixed(1)}" y="${mid[1].toFixed(1)}">${num}</text>`;
       });
     }
   }

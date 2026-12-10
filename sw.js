@@ -1,5 +1,5 @@
 // Service worker: carga la app y los datos del estadio una vez y funciona sin señal.
-const V = 'rg-v3';
+const V = 'rg-v4';
 const SHELL = ['./', 'index.html', 'app.css', 'config.js', 'manifest.webmanifest', 'datos/estadio.json', 'vendor/supabase.js',
   'js/app.js', 'js/model.js', 'js/reparto.js', 'js/backend.js', 'js/mapa.js', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => Promise.all(SHELL.map(u => c.add(new Request(u, { cache: 'reload' }))))).then(() => self.skipWaiting())); });

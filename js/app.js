@@ -69,7 +69,7 @@ async function flush() {
       const o = S.queue[0];
       try { await B.marcar(o); S.online = true; }
       catch (e) {
-        if (e.app) aviso('⚠ ' + e.message);
+        if (e.app) aviso('Aviso: ' + e.message);
         else { S.online = false; clearTimeout(retryT); retryT = setTimeout(flush, 8000); render(); return; }
       }
       S.queue.shift(); guardarQueue();
@@ -109,9 +109,9 @@ const barra = (p, color) => `<div class="bar"><i style="width:${Math.min(100, p 
 function estadoMeta(hecho, meta, asignado) { const dif = hecho - meta; if (dif >= 0) return 'ok'; return -dif <= asignado * 0.10 ? 'warn' : 'bad'; }
 function sync() {
   const n = S.queue.length;
-  if (n) return `<span class="pill warn">⏳ Pendiente de sincronizar (${n})</span>`;
+  if (n) return `<span class="pill warn">Pendiente de sincronizar (${n})</span>`;
   if (!S.online) return `<span class="pill bad">Sin conexión</span>`;
-  return `<span class="pill ok">✓ Sincronizado</span>`;
+  return `<span class="pill ok">Sincronizado</span>`;
 }
 
 /* ---------- pantallas ---------- */
@@ -121,7 +121,7 @@ const listaNombres = (ps, f) => {
 };
 function vLogin() {
   const ps = (S.db ? S.db.personas : []).filter(p => p.activo).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
-  return `<div class="login"><h1>🎁 Regalos Estadio</h1><p class="mut">Toca tu nombre para entrar</p>
+  return `<div class="login"><h1>Regalos Estadio</h1><p class="mut">Toca tu nombre para entrar</p>
   <input id="buscar" type="search" placeholder="Buscar mi nombre…" autocomplete="off" value="${esc(S.filtro)}">
   <div id="lista" class="nombres">${listaNombres(ps, S.filtro.trim().toLowerCase())}</div>
   ${S.errorCarga ? `<p class="bad-t">${esc(S.errorCarga)}</p>` : ''}
@@ -135,12 +135,12 @@ function vMis(d) {
   const meta = s.asignado * d.factor, est = d.min == null ? '' : estadoMeta(s.hecho, meta, s.asignado);
   const filas = filasDe(d, du), sigue = filas.find(f => !d.hecha(f.id));
   let h = `<div class="card prog"><div class="row"><div><b class="big">${nf(s.hecho)}</b> <span class="mut">/ ${nf(s.asignado)} regalos</span></div><div class="mut">${s.hechas}/${s.filas} filas</div></div>
-    ${barra(s.hecho / s.asignado, '#2dd4bf')}
+    ${barra(s.hecho / s.asignado)}
     <div class="row small"><span>${d.min == null ? 'El reloj aún no inicia' : d.min < 20 ? 'Arranque (pegado desde 0:20)' : `Meta ahora: <b class="${est}-t">${nf(meta)}</b> (${s.hecho - meta >= 0 ? '+' : ''}${nf(s.hecho - meta)})`}</span>
     <span>${socios.length ? 'Con: ' + esc(socios.map(p => p.nombre).join(', ')) : 'Solo tú'}</span></div>
     ${socios.length ? '<p class="mut small">Cada quien empieza en un extremo de la fila y se encuentran a la mitad. Cualquiera de los dos marca la fila.</p>' : ''}</div>`;
   if (sigue) h += `<button class="btn ghost full" data-act="siguiente">Ir a la siguiente: ${esc(sigue.seccion)} · fila ${esc(sigue.letra)} ↓</button>`;
-  else h += `<div class="card ok-bg">🎉 ¡Terminaste todas tus filas! Avisa al admin para apoyar a otra dupla.</div>`;
+  else h += `<div class="card ok-bg">¡Terminaste todas tus filas! Avisa al admin para apoyar a otra dupla.</div>`;
   let cur = null;
   filas.forEach(f => {
     if (f.seccion !== cur) { cur = f.seccion; h += `<div class="sech" data-act="sec" data-id="${cur}"><b>${cur}</b><span>${esc(M.by[cur].zone)}</span><u>Ver mapa</u></div>`; }
@@ -154,7 +154,7 @@ const vMapaPeg = () => `<div class="card"><h2>Estadio</h2><p class="mut small">T
 function pintarMapaPeg(d) {
   const du = d.yo.dupla, svg = document.getElementById('mapa'); if (!svg) return;
   const mias = new Set(filasDe(d, du).map(f => f.seccion));
-  dibujarEstadio(svg, M, s => { const m = mias.has(s.id); return { fill: m ? colorDupla(du) : '#2a3550', hl: m, dim: !m, tip: s.id }; }, id => { S.sec = id; renderYa(); });
+  dibujarEstadio(svg, M, s => { const m = mias.has(s.id); return { fill: m ? '#c8102e' : '#ececec', txt: m ? '#fff' : '#999', hl: false, tip: s.id }; }, id => { S.sec = id; renderYa(); });
 }
 
 function ritmo(d) {
@@ -165,17 +165,17 @@ function ritmo(d) {
 }
 function vPanel(d) {
   const tot = M.total, r = ritmo(d), falta = tot - d.totalHecho;
-  const eta = falta <= 0 ? 'Listo 🎉' : r > 0 ? hhmm(Date.now() + falta / r * 60000) : '—';
+  const eta = falta <= 0 ? 'Listo' : r > 0 ? hhmm(Date.now() + falta / r * 60000) : '—';
   let h = `<div class="kpis"><div class="kpi"><b>${nf(d.totalHecho)}</b><span>de ${nf(tot)} regalos</span></div><div class="kpi"><b>${(d.totalHecho / tot * 100).toFixed(1)}%</b><span>avance</span></div>
   <div class="kpi"><b>${d.filasHechas}/${M.filas.length}</b><span>filas</span></div><div class="kpi"><b>${r.toFixed(1)}/min</b><span>ritmo (15 min)</span></div>
   <div class="kpi"><b>${eta}</b><span>término estimado${d.inicio ? ' · plan ' + hhmm(d.inicio + 300 * 60000) : ''}</span></div><div class="kpi"><b>${d.min == null ? '—' : Math.floor(d.min / 60) + ':' + String(Math.floor(d.min % 60)).padStart(2, '0')}</b><span>tiempo transcurrido</span></div></div>`;
-  h += `<div class="card"><h2>Mapa por avance</h2><svg id="mapa" viewBox="-215 -315 430 630"></svg><p class="mut small">Más verde = más completada. Toca una sección.</p></div>`;
+  h += `<div class="card"><h2>Mapa por avance</h2><svg id="mapa" viewBox="-215 -315 430 630"></svg><p class="mut small">Más rojo = más completada. Toca una sección.</p></div>`;
   const ahora = Date.now(), filasT = [...d.stats.values()].sort((a, b) => a.dupla - b.dupla);
   h += `<div class="card"><h2>Por dupla</h2><div class="tw"><table><tr><th>Dupla</th><th>Asig.</th><th>Hecho</th><th>%</th><th>Meta</th><th>Dif.</th><th>Última</th></tr>`;
   filasT.forEach(s => {
     const meta = s.asignado * d.factor, est = d.min == null ? '' : estadoMeta(s.hecho, meta, s.asignado), pend = s.hechas < s.filas;
     const parado = d.min != null && d.min > 20 && pend && (ahora - (s.ultima || d.inicio + 20 * 60000)) > 20 * 60000;
-    h += `<tr><td class="l"><span class="tag" style="background:${colorDupla(s.dupla)}">${s.dupla}</span> ${esc(nombresDupla(d, s.dupla))}</td><td>${nf(s.asignado)}</td><td>${nf(s.hecho)}</td><td>${(s.hecho / s.asignado * 100).toFixed(0)}%</td><td>${d.min == null ? '–' : nf(meta)}</td><td class="${est}-t">${d.min == null ? '–' : (s.hecho - meta >= 0 ? '+' : '') + nf(s.hecho - meta)}</td><td class="${parado ? 'bad-t' : ''}">${s.ultima ? hace(ahora - s.ultima) : '—'}${parado ? ' ⚠' : ''}</td></tr>`;
+    h += `<tr><td class="l"><span class="tag" style="background:${colorDupla(s.dupla)}">${s.dupla}</span> ${esc(nombresDupla(d, s.dupla))}</td><td>${nf(s.asignado)}</td><td>${nf(s.hecho)}</td><td>${(s.hecho / s.asignado * 100).toFixed(0)}%</td><td>${d.min == null ? '–' : nf(meta)}</td><td class="${est}-t">${d.min == null ? '–' : (s.hecho - meta >= 0 ? '+' : '') + nf(s.hecho - meta)}</td><td class="${parado ? 'bad-t' : ''}">${s.ultima ? hace(ahora - s.ultima) : '—'}${parado ? '' : ''}</td></tr>`;
   });
   return h + `</table></div></div>`;
 }
@@ -183,9 +183,9 @@ function pintarMapaPanel(d) {
   const svg = document.getElementById('mapa'); if (!svg) return;
   const hecho = {}; M.filas.forEach(f => { if (d.hecha(f.id)) hecho[f.seccion] = (hecho[f.seccion] || 0) + f.regalos; });
   dibujarEstadio(svg, M, s => {
-    if (!s.gifts) return { fill: '#3a4459', tip: s.id + ' · sin regalos' };
+    if (!s.gifts) return { fill: '#f0f0f0', txt: '#bbb', tip: s.id + ' · sin regalos' };
     const p = (hecho[s.id] || 0) / s.gifts;
-    return { fill: `hsl(150,${20 + p * 55}%,${24 + p * 28}%)`, tip: `${s.id}: ${(p * 100).toFixed(0)}% (${hecho[s.id] || 0}/${s.gifts})` };
+    return { fill: `hsl(350,${p ? 85 : 0}%,${96 - p * 52}%)`, txt: p > .45 ? '#fff' : '#555', tip: `${s.id}: ${(p * 100).toFixed(0)}% (${hecho[s.id] || 0}/${s.gifts})` };
   }, id => { S.sec = id; renderYa(); });
 }
 
@@ -246,27 +246,27 @@ function vSeccion(d) {
   const filas = M.filas.filter(f => f.seccion === sec.id);
   const mapa = dibujarSeccion(sec, r => {
     const id = sec.id + '|' + r.l, du = d.asig.get(id), hecha = d.hecha(id), mia = du != null && du === yo.dupla;
-    return { bg: hecha ? '#22c55e' : colorDupla(du), estado: hecha ? 'hecha' : (mia || admin ? 'mia' : 'otra'), label: `Fila ${r.l} · ${du != null ? etiquetaDupla(d, du) : 'sin asignar'}${hecha ? ' · TERMINADA' : ''}` };
+    return { bg: hecha ? '#111' : colorDupla(du), estado: hecha ? 'hecha' : (mia || admin ? 'mia' : 'otra'), label: `Fila ${r.l} · ${du != null ? etiquetaDupla(d, du) : 'sin asignar'}${hecha ? ' · TERMINADA' : ''}` };
   });
   const duOpts = d.duplas.filter(x => d.miembros.has(x));
   let lista = '';
   filas.forEach(f => {
     const du = d.asig.get(f.id), hecha = d.hecha(f.id), mia = du === yo.dupla, a = d.av.get(f.id);
-    lista += `<div class="mrow"><span class="tag" style="background:${hecha ? '#22c55e' : colorDupla(du)}">${esc(f.letra)}</span><div class="inf"><b>${f.regalos} regalos</b><small>${du != null ? esc(etiquetaDupla(d, du)) : 'sin asignar'}${hecha ? ' · ✓ ' + esc((d.persona.get(a.por) || {}).nombre || '') + ' ' + hhmm(a.en) : ''}</small></div>`;
+    lista += `<div class="mrow"><span class="tag" style="background:${hecha ? '#111' : colorDupla(du)}">${esc(f.letra)}</span><div class="inf"><b>${f.regalos} regalos</b><small>${du != null ? esc(etiquetaDupla(d, du)) : 'sin asignar'}${hecha ? ' · ✓ ' + esc((d.persona.get(a.por) || {}).nombre || '') + ' ' + hhmm(a.en) : ''}</small></div>`;
     if (mia || admin) lista += hecha ? `<button class="btn small-b ghost" data-act="deshacer" data-id="${esc(f.id)}">Deshacer</button>` : `<button class="btn small-b" data-act="hecho" data-id="${esc(f.id)}">Terminé</button>`;
     if (admin && !hecha) lista += `<select class="mini" data-act="movef" data-id="${esc(f.id)}"><option value="">mover…</option>${duOpts.map(x => `<option value="${x}">D${x}</option>`).join('')}</select>`;
     lista += '</div>';
   });
   return `<div class="modal"><div class="msheet"><div class="mhead"><div><small class="mut">${sec.tier === 'T1' ? 'TRIBUNA INFERIOR' : 'TRIBUNA SUPERIOR'} · ${esc(sec.zone)}</small><h2>Sección ${sec.id}</h2></div><button class="btn ghost" data-act="cerrar">Cerrar</button></div>
   <div class="gridwrap" id="gw">${mapa}</div>
-  <p class="mut small">Color intenso = fila con regalo · verde = terminada · tenue = de otra dupla.</p>${lista || '<p class="mut">Esta sección no lleva regalos.</p>'}</div></div>`;
+  <p class="mut small">Rojo = fila con regalo · negro = terminada · tenue = de otra dupla.</p>${lista || '<p class="mut">Esta sección no lleva regalos.</p>'}</div></div>`;
 }
 
 /* ---------- render ---------- */
 function tabs(d) {
-  const t = [['mis', '📋', 'Mis filas'], ['mapa', '🗺️', 'Mapa']];
-  if (d.yo.es_admin) t.push(['panel', '📊', 'Panel'], ['personas', '👥', 'Gente'], ['reparto', '🔀', 'Reparto'], ['evento', '⏱️', 'Evento']);
-  return `<nav class="tabs">${t.map(x => `<button class="${S.tab === x[0] ? 'on' : ''}" data-act="tab" data-id="${x[0]}"><span>${x[1]}</span>${x[2]}</button>`).join('')}</nav>`;
+  const t = [['mis', '', 'Mis filas'], ['mapa', '', 'Mapa']];
+  if (d.yo.es_admin) t.push(['panel', '', 'Panel'], ['personas', '', 'Gente'], ['reparto', '', 'Reparto'], ['evento', '', 'Evento']);
+  return `<nav class="tabs">${t.map(x => `<button class="${S.tab === x[0] ? 'on' : ''}" data-act="tab" data-id="${x[0]}">${x[2]}</button>`).join('')}</nav>`;
 }
 let forzado = false;
 const escribiendo = () => { const a = document.activeElement; return a && /INPUT|SELECT|TEXTAREA/.test(a.tagName) && $app.contains(a); };
@@ -361,8 +361,9 @@ document.addEventListener('click', async e => {
 async function main() {
   M = buildModel(await (await fetch('datos/estadio.json')).json());
   const cfg = window.RG_CONFIG || {};
-  B = cfg.SUPABASE_URL && cfg.SUPABASE_ANON_KEY && window.supabase ? crearSupabase(cfg) : crearDemo(M);
-  if (B.modo === 'demo') { ls.del('rg_cache'); S.db = null; }
+  const demo = new URLSearchParams(location.search).has('demo'); // ?demo=1 → pruebas con datos locales, sin tocar producción
+  B = !demo && cfg.SUPABASE_URL && cfg.SUPABASE_ANON_KEY && window.supabase ? crearSupabase(cfg) : crearDemo(M);
+  if (B.modo === 'demo') { ls.del('rg_cache'); S.db = null; document.title += ' (DEMO)'; }
   render();
   await refrescar();
   // Descarga completa solo al abrir, al reconectar el canal y como respaldo cada 10 min (o 20 s si el canal está caído).
