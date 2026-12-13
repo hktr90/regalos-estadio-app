@@ -18,7 +18,7 @@ const cssId = s => s.replace(/[^A-Za-z0-9]/g, '_');
 
 let M, B;
 const S = {
-  me: ls.get('rg_me', null), db: ls.get('rg_cache', null), queue: ls.get('rg_queue', []),
+  me: ls.get('rg_me', null), pin: ls.get('rg_pin', null), modoAdmin: false, errPin: '', db: ls.get('rg_cache', null), queue: ls.get('rg_queue', []),
   online: navigator.onLine, tab: 'mis', sec: null, preview: null, toast: '', filtro: '', cargando: true, errorCarga: '', pendRender: false, parejas: null
 };
 
@@ -120,12 +120,22 @@ const listaNombres = (ps, f) => {
   return r.length ? r.map(p => `<button class="nom" data-act="entrar" data-id="${p.id}">${esc(p.nombre)}${p.es_admin ? ' <small>admin</small>' : ''}</button>`).join('') : `<p class="mut">${S.cargando ? 'Cargando…' : 'Sin resultados. Pide al admin que te dé de alta.'}</p>`;
 };
 function vLogin() {
-  const ps = (S.db ? S.db.personas : []).filter(p => p.activo).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+  const act = (S.db ? S.db.personas : []).filter(p => p.activo).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+  if (S.modoAdmin) {
+    const ads = act.filter(p => p.es_admin);
+    return `<div class="login"><h1>Final Chivas</h1><p class="mut">Acceso de administrador</p>
+    <input id="pin" type="password" inputmode="numeric" autocomplete="off" placeholder="PIN de admin" value="">
+    ${S.errPin ? `<p class="bad-t">${esc(S.errPin)}</p>` : ''}
+    <div class="nombres">${ads.map(p => `<button class="nom" data-act="entrar-admin" data-id="${p.id}">${esc(p.nombre)} <small>admin</small></button>`).join('') || '<p class="mut">Sin admins.</p>'}</div>
+    <button class="btn ghost small-b" data-act="vol-admin" style="margin-top:14px">← Volver</button></div>`;
+  }
+  const ps = act.filter(p => !p.es_admin);
   return `<div class="login"><h1>Final Chivas</h1><p class="mut">Toca tu nombre para entrar</p>
   <input id="buscar" type="search" placeholder="Buscar mi nombre…" autocomplete="off" value="${esc(S.filtro)}">
   <div id="lista" class="nombres">${listaNombres(ps, S.filtro.trim().toLowerCase())}</div>
+  <button class="btn ghost small-b" data-act="soy-admin" style="margin-top:14px">Soy admin</button>
   ${S.errorCarga ? `<p class="bad-t">${esc(S.errorCarga)}</p>` : ''}
-  ${B.modo === 'demo' ? '<p class="mut small">MODO DEMO: datos solo en este navegador. Configura Supabase en config.js.</p>' : ''}</div>`;
+  ${B.modo === 'demo' ? '<p class="mut small">MODO DEMO: PIN de admin 1234. Datos solo en este navegador.</p>' : ''}</div>`;
 }
 
 function vMis(d) {
@@ -301,6 +311,7 @@ function render() {
   if (!B) return;
   if (!S.db) { $app.innerHTML = S.errorCarga ? `<div class="login"><h1>Sin conexión</h1><p>${esc(S.errorCarga)}</p><button class="btn" data-act="reintentar">Reintentar</button></div>` : '<div class="login"><h1>Cargando…</h1></div>'; return; }
   const d = derivar();
+  if (d.yo && d.yo.es_admin && !S.pin) { S.me = null; ls.del('rg_me'); d.yo = null; }
   if (!d.yo) { if (S.me) { S.me = null; ls.del('rg_me'); } $app.innerHTML = vLogin(); return; }
   if (!d.yo.es_admin && !['mis', 'mapa'].includes(S.tab)) S.tab = 'mis';
   const body = { mis: vMis, mapa: vMapaPeg, panel: vPanel, personas: vPersonas, reparto: vReparto, evento: vEvento }[S.tab](d);
@@ -349,7 +360,16 @@ document.addEventListener('click', async e => {
   try {
     switch (a) {
       case 'entrar': S.me = id; ls.set('rg_me', id); S.tab = 'mis'; renderYa(); break;
-      case 'salir': S.me = null; ls.del('rg_me'); S.sec = null; S.tab = 'mis'; renderYa(); break;
+      case 'soy-admin': S.modoAdmin = true; S.errPin = ''; renderYa(); break;
+      case 'vol-admin': S.modoAdmin = false; S.errPin = ''; renderYa(); break;
+      case 'entrar-admin': {
+        const v = (document.getElementById('pin') || {}).value || '';
+        if (!v) { S.errPin = 'Escribe el PIN'; renderYa(); break; }
+        try { B.setPin(v); const ok = await B.verificar(id, v); if (!ok) throw new Error('x'); S.pin = v; ls.set('rg_pin', v); S.me = id; ls.set('rg_me', id); S.tab = 'mis'; S.modoAdmin = false; S.errPin = ''; }
+        catch (er) { B.setPin(null); S.errPin = er.code || er.message === 'x' ? 'PIN incorrecto' : 'Sin conexión, intenta de nuevo'; }
+        renderYa(); break;
+      }
+      case 'salir': S.pin = null; ls.del('rg_pin'); B.setPin(null); S.me = null; ls.del('rg_me'); S.sec = null; S.tab = 'mis'; renderYa(); break;
       case 'tab': S.tab = id; S.sec = null; renderYa(); window.scrollTo(0, 0); break;
       case 'hecho': marcar(id, true); break;
       case 'deshacer': marcar(id, false); break;
@@ -391,6 +411,7 @@ async function main() {
   const cfg = window.RG_CONFIG || {};
   const demo = new URLSearchParams(location.search).has('demo'); // ?demo=1 → pruebas con datos locales, sin tocar producción
   B = !demo && cfg.SUPABASE_URL && cfg.SUPABASE_ANON_KEY && window.supabase ? crearSupabase(cfg) : crearDemo(M);
+  B.setPin(S.pin);
   if (B.modo === 'demo') { ls.del('rg_cache'); S.db = null; document.title += ' (DEMO)'; }
   render();
   await refrescar();

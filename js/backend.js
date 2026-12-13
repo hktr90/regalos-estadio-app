@@ -11,20 +11,23 @@ export function crearSupabase(cfg) {
     if (error) { if (error.code) throw new AppError(error.message); throw new Error('red: ' + error.message); }
     return data;
   };
+  let pin = null;
   const rpc = (fn, args) => sb.rpc(fn, args).then(chk);
   const sel = t => sb.from(t).select('*').range(0, 4999).then(chk);
   return {
     modo: 'supabase',
+    setPin: p => { pin = p; },
+    verificar: (id, p) => rpc('admin_verificar', { p_admin: id, p_pin: p }),
     async cargar() {
       const [personas, asignacion, avance, ev] = await Promise.all([sel('personas'), sel('asignacion'), sel('avance'), sel('evento')]);
       return { personas, asignacion, avance, evento: ev[0] || { inicio: null } };
     },
-    marcar: o => rpc('marcar', { p_persona: o.persona, p_fila: o.fila, p_hecho: o.hecho, p_op: o.op, p_ts: new Date(o.ts).toISOString() }),
-    altaPersona: (a, nombre, esAdmin) => rpc('admin_alta_persona', { p_admin: a, p_nombre: nombre, p_es_admin: esAdmin }),
-    actualizarPersona: (a, id, p) => rpc('admin_actualizar_persona', { p_admin: a, p_id: id, p_activo: p.activo, p_es_admin: p.es_admin }),
-    setInicio: (a, iso) => rpc('admin_iniciar_evento', { p_admin: a, p_inicio: iso }),
-    aplicarReparto: (a, personas, asig) => rpc('admin_aplicar_reparto', { p_admin: a, p_personas: personas, p_asig: asig }),
-    mover: (a, filas, dupla) => rpc('admin_mover', { p_admin: a, p_filas: filas, p_dupla: dupla }),
+    marcar: o => rpc('marcar', { p_persona: o.persona, p_fila: o.fila, p_hecho: o.hecho, p_op: o.op, p_ts: new Date(o.ts).toISOString(), p_pin: pin }),
+    altaPersona: (a, nombre, esAdmin) => rpc('admin_alta_persona', { p_admin: a, p_pin: pin, p_nombre: nombre, p_es_admin: esAdmin }),
+    actualizarPersona: (a, id, p) => rpc('admin_actualizar_persona', { p_admin: a, p_pin: pin, p_id: id, p_activo: p.activo, p_es_admin: p.es_admin }),
+    setInicio: (a, iso) => rpc('admin_iniciar_evento', { p_admin: a, p_pin: pin, p_inicio: iso }),
+    aplicarReparto: (a, personas, asig) => rpc('admin_aplicar_reparto', { p_admin: a, p_pin: pin, p_personas: personas, p_asig: asig }),
+    mover: (a, filas, dupla) => rpc('admin_mover', { p_admin: a, p_pin: pin, p_filas: filas, p_dupla: dupla }),
     // cb(ev) recibe cada cambio ya aplicable: {table, type, row, old}. estado(st) avisa si el canal está vivo.
     suscribir(cb, estado) {
       const ch = sb.channel('rg');
@@ -56,11 +59,15 @@ export function crearDemo(model) {
     r.unidades.forEach(u => u.filas.forEach(f => db.asignacion.push({ fila_id: f, dupla: u.dupla })));
     guardar(db); return db;
   }
+  const PIN_DEMO = '1234'; let pinD = null;
+  const demoAdmin = id => { const d = JSON.parse(localStorage.getItem(KEY) || 'null'); return !!(d && d.personas.some(p => p.id === id && p.es_admin)); };
   const admin = (db, id) => { if (!db.personas.some(p => p.id === id && p.es_admin && p.activo)) throw new AppError('Solo admin'); };
   const tx = fn => { const db = init(); const r = fn(db); guardar(db); return Promise.resolve(r); };
   return {
     modo: 'demo',
     cargar: () => Promise.resolve(structuredClone(init())),
+    setPin: p => { pinD = p; },
+    verificar: async (id, p) => p === PIN_DEMO && demoAdmin(id),
     marcar: o => tx(db => {
       const per = db.personas.find(p => p.id === o.persona && p.activo); if (!per) throw new AppError('Persona no válida');
       const asg = db.asignacion.find(a => a.fila_id === o.fila); if (!asg) throw new AppError('Fila sin asignar');
