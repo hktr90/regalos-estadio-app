@@ -19,7 +19,7 @@ const cssId = s => s.replace(/[^A-Za-z0-9]/g, '_');
 let M, B;
 const S = {
   me: ls.get('rg_me', null), db: ls.get('rg_cache', null), queue: ls.get('rg_queue', []),
-  online: navigator.onLine, tab: 'mis', sec: null, preview: null, toast: '', filtro: '', cargando: true, errorCarga: '', pendRender: false
+  online: navigator.onLine, tab: 'mis', sec: null, preview: null, toast: '', filtro: '', cargando: true, errorCarga: '', pendRender: false, parejas: null
 };
 
 /* ---------- derivados ---------- */
@@ -198,22 +198,47 @@ function vPersonas() {
   return h + '</div>';
 }
 
+// Parejas elegidas por el admin: Map personaId -> compañeroId|null (se inicia con las duplas actuales).
+function initParejas() {
+  const act = S.db.personas.filter(p => p.activo), ids = new Set(act.map(p => p.id));
+  if (!S.parejas) S.parejas = new Map();
+  for (const k of [...S.parejas.keys()]) { const v = S.parejas.get(k); if (!ids.has(k)) S.parejas.delete(k); else if (v && !ids.has(v)) S.parejas.set(k, null); }
+  const por = new Map(); act.forEach(p => { if (p.dupla != null) { if (!por.has(p.dupla)) por.set(p.dupla, []); por.get(p.dupla).push(p.id); } });
+  act.forEach(p => { if (!S.parejas.has(p.id)) S.parejas.set(p.id, null); });
+  for (const ms of por.values()) if (ms.length === 2 && !S.parejas.get(ms[0]) && !S.parejas.get(ms[1])) { S.parejas.set(ms[0], ms[1]); S.parejas.set(ms[1], ms[0]); }
+}
+function setPareja(a, b) {
+  const P = S.parejas;
+  [a, b].forEach(x => { if (!x) return; const o = P.get(x); if (o) P.set(o, null); P.set(x, null); });
+  if (b) { P.set(a, b); P.set(b, a); }
+}
+function autoParejas() {
+  const libres = S.db.personas.filter(p => p.activo && !S.parejas.get(p.id)).map(p => p.id);
+  for (let i = 0; i + 1 < libres.length; i += 2) setPareja(libres[i], libres[i + 1]);
+}
 function calcularReparto(d) {
-  const activos = S.db.personas.filter(p => p.activo).map(p => ({ id: p.id, dupla: p.dupla }));
+  initParejas();
+  const activos = S.db.personas.filter(p => p.activo).map(p => { const o = S.parejas.get(p.id); return { id: p.id, dupla: p.dupla, grupo: o ? [p.id, o].sort().join('+') : null }; });
   const pend = M.filas.filter(f => !d.hecha(f.id));
   return repartir({ pend, personas: activos, prevDuplaDeFila: d.asig, maxDupla: Math.max(0, ...S.db.asignacion.map(a => a.dupla), ...S.db.personas.map(p => p.dupla || 0)) });
 }
 function vReparto(d) {
+  initParejas();
+  const act = S.db.personas.filter(p => p.activo).sort((x, y) => x.nombre.localeCompare(y.nombre, 'es'));
+  const nPar = act.filter(p => S.parejas.get(p.id)).length / 2, nSolos = act.filter(p => !S.parejas.get(p.id)).length;
+  const filasPar = act.map(p => { const o = S.parejas.get(p.id); return `<div class="prow"><div><b>${esc(p.nombre)}</b></div><select data-act="pareja" data-id="${p.id}"><option value="">— solo —</option>${act.filter(q => q.id !== p.id).map(q => `<option value="${q.id}"${o === q.id ? ' selected' : ''}>${esc(q.nombre)}</option>`).join('')}</select></div>`; }).join('');
   const secOpts = M.secs.filter(s => s.gifts).map(s => `<option>${s.id}</option>`).join('');
   const duOpts = d.duplas.filter(x => d.miembros.has(x)).map(x => `<option value="${x}">${esc(etiquetaDupla(d, x))}</option>`).join('');
-  let h = `<div class="card"><h2>Re-reparto en vivo</h2><p class="mut small">Redistribuye solo las filas <b>pendientes</b> entre las personas activas. Las terminadas no se mueven.</p>
+  let h = `<div class="card"><h2>Duplas: quién trabaja con quién</h2><p class="mut small">${act.length} personas activas · ${nPar} duplas · ${nSolos} solo${nSolos === 1 ? '' : 's'}. Elige el compañero de cada quien (se guarda en ambos).</p>
+  <div class="row" style="margin-bottom:6px"><button class="btn ghost small-b" data-act="autopar">Emparejar a los que están solos</button></div>${filasPar}</div>
+  <div class="card"><h2>Reparto de filas</h2><p class="mut small">Reparte las filas <b>pendientes</b> según las duplas de arriba, con los mismos regalos por persona. Las terminadas no se mueven.</p>
   <button class="btn" data-act="calc">Calcular vista previa</button></div>`;
   if (S.preview) {
     const r = S.preview, nPend = M.filas.filter(f => !d.hecha(f.id)).length;
-    h += `<div class="card"><h2>Vista previa</h2><p class="mut small">${nPend} filas pendientes → ${r.unidades.length} equipos</p><div class="tw"><table><tr><th>Dupla</th><th>Quién</th><th>Trib.</th><th>Filas</th><th>Regalos</th><th>Rango</th></tr>`;
+    h += `<div class="card"><h2>Vista previa</h2><p class="mut small">${nPend} filas pendientes → ${r.unidades.length} equipos · por persona: de ${nf(Math.min(...r.unidades.map(u => u.regalos / u.miembros.length)))} a ${nf(Math.max(...r.unidades.map(u => u.regalos / u.miembros.length)))} regalos (T1 y T2 se parten según cuántas personas haya en cada tribuna)</p><div class="tw"><table><tr><th>Dupla</th><th>Quién</th><th>Trib.</th><th>Filas</th><th>Regalos</th><th>Por persona</th><th>Rango</th></tr>`;
     r.unidades.forEach(u => {
       const nm = u.miembros.map(id => (d.persona.get(id) || {}).nombre).join(' + '), rng = u.filas.length ? u.filas[0].replace('|', ' ') + ' → ' + u.filas[u.filas.length - 1].replace('|', ' ') : '—';
-      h += `<tr><td><span class="tag" style="background:${colorDupla(u.dupla)}">${u.dupla}</span></td><td class="l">${esc(nm)}</td><td>${u.tribuna}</td><td>${u.filas.length}</td><td>${nf(u.regalos)}</td><td class="l small">${esc(rng)}</td></tr>`;
+      h += `<tr><td><span class="tag" style="background:${colorDupla(u.dupla)}">${u.dupla}</span></td><td class="l">${esc(nm)}</td><td>${u.tribuna}</td><td>${u.filas.length}</td><td>${nf(u.regalos)}</td><td><b>${nf(u.regalos / u.miembros.length)}</b></td><td class="l small">${esc(rng)}</td></tr>`;
     });
     h += `</table></div><div class="row"><button class="btn" data-act="aplicar">Aplicar reparto</button><button class="btn ghost" data-act="cancelar">Cancelar</button></div></div>`;
   }
@@ -311,6 +336,8 @@ document.addEventListener('change', async e => {
       const p = S.db.personas.find(x => x.id === t.dataset.id);
       await B.actualizarPersona(S.me, p.id, { activo: a === 'tact' ? t.checked : p.activo, es_admin: a === 'tadm' ? t.checked : p.es_admin });
       t.blur(); await refrescar(); renderYa();
+    } else if (a === 'pareja') {
+      setPareja(t.dataset.id, t.value || null); S.preview = null; t.blur(); renderYa();
     } else if (a === 'movef' && t.value) {
       await B.mover(S.me, [t.dataset.id], +t.value); t.blur(); await refrescar(); renderYa(); aviso('Fila movida');
     }
@@ -330,6 +357,7 @@ document.addEventListener('click', async e => {
       case 'cerrar': S.sec = null; renderYa(); break;
       case 'siguiente': { const f = filasDe(d, d.yo.dupla).find(x => !d.hecha(x.id)); const el = f && document.getElementById('f_' + cssId(f.id)); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' }); break; }
       case 'reintentar': await refrescar(); break;
+      case 'autopar': initParejas(); autoParejas(); S.preview = null; renderYa(); break;
       case 'calc': S.preview = calcularReparto(d); renderYa(); break;
       case 'cancelar': S.preview = null; renderYa(); break;
       case 'aplicar': {
