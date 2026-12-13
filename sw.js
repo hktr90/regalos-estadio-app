@@ -1,7 +1,7 @@
 // Service worker: carga la app y los datos del estadio una vez y funciona sin señal.
-const V = 'rg-v6';
+const V = 'rg-v7';
 const SHELL = ['./', 'index.html', 'app.css', 'config.js', 'manifest.webmanifest', 'datos/estadio.json', 'vendor/supabase.js',
-  'js/app.js', 'js/model.js', 'js/reparto.js', 'js/backend.js', 'js/mapa.js', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
+  'js/app.js', 'js/model.js', 'js/reparto.js', 'js/backend.js', 'js/mapa.js', 'icons/icon.svg', 'icons/gorila.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => Promise.all(SHELL.map(u => c.add(new Request(u, { cache: 'reload' }))))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 // Stale-while-revalidate para todo lo del mismo origen; lo demás (Supabase) pasa directo.

@@ -69,3 +69,12 @@ select.mini{min-height:36px;padding:4px;max-width:90px;font-size:13px}
 .field{margin-top:10px;background:var(--soft);color:var(--mut);text-align:center;font-size:11px;letter-spacing:4px;padding:6px;border-top:1px solid var(--line)}
 .mrow{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}.mrow .inf{flex:1;min-width:120px;display:flex;flex-direction:column}.mrow small{color:var(--mut)}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+.firma{text-align:center;padding:28px 16px 96px;margin-top:8px}
+.firma a{display:inline-flex;align-items:center;gap:12px;text-decoration:none;color:#111;opacity:.55;transition:opacity .2s}
+.firma a:hover{opacity:1}
+.firma img{width:44px;height:44px;filter:grayscale(1)}
+.firma span{display:flex;flex-direction:column;text-align:left;line-height:1.2}
+.firma small{font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:#777}
+.firma b{font-size:15px;letter-spacing:.22em;font-weight:800}
+.firma em{font-size:10px;font-style:normal;letter-spacing:.12em;color:#c8102e}
